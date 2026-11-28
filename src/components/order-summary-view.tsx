@@ -235,15 +235,18 @@ export function OrderSummaryView() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1280px] border-collapse text-left">
+              <table className="w-full min-w-[1640px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-surface">
                     <th className="w-8 px-3 py-2.5" />
                     <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Product</th>
-                    <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Freight forwarder</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Qty</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Goods only - what the supplier was paid, no freight, duty or charges">Product cost</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Product cost divided by quantity">Product cost / unit</th>
+                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Bank charges on the payments (debit advice), without GST">Bank charges</th>
+                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="BCD + SWS (+ AIDC) - IGST excluded, it is input credit">Customs duty</th>
+                    <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted" title="Forwarder name, and freight + destination charges">Freight forwarder</th>
+                    <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted" title="Clearing agent (CHA) name, and their charges">Customs clearance</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Paid</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Expenses</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Landed cost</th>
@@ -274,6 +277,11 @@ export function OrderSummaryView() {
                           qty: s.totalQty,
                           order,
                           paid: cPay(s.advancePaid, "advancePaid"),
+                          // The landed-cost parts the checklist asks to see on their own.
+                          bank: c(s.bank),
+                          duty: c(s.duty),
+                          freight: c(s.freight),
+                          cha: c(s.cha),
                           expenses: c(s.expensesTotal),
                           final: order + c(s.expensesTotal),
                           // Same maths as the bill: landed cost / order quantity.
@@ -315,7 +323,7 @@ function SummaryRow({
   rates: Record<string, number> | null;
   ratesByDate: Record<string, Record<string, number> | null>;
   toDisp: (n: number, from: CurrencyCode) => number;
-  cells: { qty: number; order: number; productUnit: number; paid: number; expenses: number; final: number; perUnit: number; profit: number; profitable: boolean | null };
+  cells: { qty: number; order: number; productUnit: number; bank: number; duty: number; freight: number; cha: number; paid: number; expenses: number; final: number; perUnit: number; profit: number; profitable: boolean | null };
 }) {
   return (
     <>
@@ -330,7 +338,6 @@ function SummaryRow({
           <span className="text-[14px] font-medium text-ink">{p.name}</span>
           <p className="text-[11.5px] text-muted">{itemLabel(p) || p.category || "—"} · {p.working.rate}</p>
         </td>
-        <td className="max-w-[190px] px-3 py-3 text-[12.5px] leading-snug text-body">{p.logistics?.shippingAgentName || "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] text-ink">{cells.qty > 0 ? cells.qty.toLocaleString() : "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] text-ink">{cells.order > 0 ? fmtMoney(dispSym, cells.order) : "—"}</td>
         <td className="px-3 py-3 text-right">
@@ -346,6 +353,16 @@ function SummaryRow({
           ) : (
             <span className="text-[13px] text-muted">—</span>
           )}
+        </td>
+        <td className="px-3 py-3 text-right figure text-[13px] text-body">{cells.bank > 0 ? fmtMoney(dispSym, cells.bank) : "—"}</td>
+        <td className="px-3 py-3 text-right figure text-[13px] text-body">{cells.duty > 0 ? fmtMoney(dispSym, cells.duty) : "—"}</td>
+        <td className="max-w-[200px] px-3 py-3">
+          <span className="block text-[12.5px] leading-snug text-ink">{p.logistics?.shippingAgentName || "—"}</span>
+          {cells.freight > 0 && <span className="figure block text-[11.5px] text-muted">{fmtMoney(dispSym, cells.freight)} freight</span>}
+        </td>
+        <td className="max-w-[180px] px-3 py-3">
+          <span className="block text-[12.5px] leading-snug text-ink">{p.logistics?.chaName || "—"}</span>
+          {cells.cha > 0 && <span className="figure block text-[11.5px] text-muted">{fmtMoney(dispSym, cells.cha)} charges</span>}
         </td>
         <td className="px-3 py-3 text-right figure text-[13px] text-go">{cells.paid > 0 ? fmtMoney(dispSym, cells.paid) : "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] text-body">{cells.expenses > 0 ? fmtMoney(dispSym, cells.expenses) : "—"}</td>
@@ -388,7 +405,7 @@ function SummaryRow({
 
       {open && (
         <tr className="bg-surface">
-          <td colSpan={11} className="p-0">
+          <td colSpan={14} className="p-0">
             <PnlSheet p={p} show={show} dispSym={dispSym} rates={rates}
               ratesByDate={ratesByDate} toDisp={toDisp} />
           </td>
@@ -590,6 +607,11 @@ function PnlSheet({
 
           <div className="rounded-md border border-line bg-white p-4">
             <p className="eyebrow mb-3">Other expenses</p>
+            <label className="mb-2.5 block">
+              <span className="mb-1 block text-[12px] font-medium text-body">Customs clearance agent (CHA)</span>
+              <input type="text" value={l.chaName || ""} onChange={(ev) => setLogistics("chaName", ev.target.value)} placeholder="clearing agent name"
+                className="h-10 w-full rounded-sm border border-line bg-white px-3 text-[14px] text-ink focus:border-link focus:outline-none" />
+            </label>
             <div className="space-y-2.5">
               {otherFields.map((k) => (
                 <ExpenseInput key={k} cur={expCur(k)} onCur={(c) => setExpCur(k, c)} label={OTHER_META[k].label} hint={OTHER_META[k].hint}

@@ -120,7 +120,7 @@ console.log("bank charges: counted in every expense total and on the bill — al
   assert.ok(/>Product cost<\/th>/.test(view) && />Product cost \/ unit<\/th>/.test(view), "table needs Product cost and Product cost / unit");
   assert.ok(/productUnit: s\.totalQty > 0 \? order \/ s\.totalQty : 0/.test(view), "product cost per unit = goods only / quantity");
   assert.ok(view.includes("function FieldUnitPrice(") && view.includes("Product cost per unit ("), "the sheet needs a product-cost-per-unit entry");
-  assert.ok(view.includes("colSpan={11}"), "the expanded sheet must span the new column");
+  assert.ok(view.includes("colSpan={14}"), "the expanded sheet must span the new column");
   assert.ok(bill.includes("Product cost per unit") && bill.includes("Landed cost per unit"), "the bill shows product and landed per-unit cost");
   console.log("product cost: goods-only total and per unit shown everywhere — all checks passed");
 }
@@ -131,4 +131,14 @@ console.log("bank charges: counted in every expense total and on the bill — al
   assert.ok(/>Freight forwarder<\/th>/.test(view) && view.includes("p.logistics?.shippingAgentName"), "table needs a Freight forwarder column");
   assert.ok(view.includes("setLogistics(\"shippingAgentName\""), "the sheet needs a freight forwarder entry");
   console.log("freight forwarder: column + entry — all checks passed");
+}
+
+// The checklist columns: product cost, bank charges, customs duty, forwarder, customs clearance.
+{
+  const view = readFileSync(new URL("../components/order-summary-view.tsx", import.meta.url), "utf8");
+  const heads = [...view.matchAll(/>([^<>{}]+)<\/th>/g)].map((m) => m[1]);
+  const order = ["Product cost", "Bank charges", "Customs duty", "Freight forwarder", "Customs clearance"].map((h) => heads.indexOf(h));
+  assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), `checklist columns missing or out of order: ${heads.join(", ")}`);
+  assert.ok(/bank: c\(s\.bank\)/.test(view) && /duty: c\(s\.duty\)/.test(view) && /cha: c\(s\.cha\)/.test(view), "columns must show the same figures the landed cost adds up");
+  console.log("checklist columns: bank charges, customs duty, forwarder, clearance — all checks passed");
 }
