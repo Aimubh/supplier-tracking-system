@@ -197,12 +197,18 @@ export function FastFillView() {
             <Field label="Currency">
               <Select value={costCur} onChange={(c) => patchProduct(p.id, "working", { ...w, rateCurrency: c, paymentCurrency: { ...(w.paymentCurrency ?? {}), rateValue: c } })} options={CURRENCIES} />
             </Field>
-            <Field label={`Cost per unit (${costCur})`} hint={qty > 0 ? "sets the total = per unit × quantity" : "enter the quantity first"}>
-              <Num value={qty > 0 ? Math.round(((w.rateValue || 0) / qty) * 1e4) / 1e4 : 0} prefix={CURRENCY_SYMBOL[costCur]} placeholder="0"
-                onChange={(n) => qty > 0 && setWork("rateValue", Math.round(n * qty * 1e4) / 1e4)} />
-            </Field>
             <Field label={`Total product cost (${costCur})`} hint="as on the commercial invoice">
               <Num value={w.rateValue || 0} prefix={CURRENCY_SYMBOL[costCur]} blankZero placeholder="0" onChange={(n) => setWork("rateValue", n)} />
+            </Field>
+            {/* Worked out, never typed: total product cost ÷ quantity. */}
+            <Field label={`Cost per unit (${costCur})`}
+              hint={qty > 0 && w.rateValue > 0
+                ? `${CURRENCY_SYMBOL[costCur]}${w.rateValue.toLocaleString()} ÷ ${qty.toLocaleString()} units${costCur !== "INR" && goods > 0 ? ` · ≈ ₹${(goods / qty).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} per unit` : ""}`
+                : "worked out from the total and the quantity"}>
+              <div className="figure flex h-11 items-center rounded-sm border border-line bg-surface px-3.5 text-[14px] text-ink">
+                {qty > 0 && w.rateValue > 0 ? `${CURRENCY_SYMBOL[costCur]}${Math.round((w.rateValue / qty) * 1e4) / 1e4}` : "—"}
+                <span className="ml-auto text-[11px] text-muted">calculated</span>
+              </div>
             </Field>
           </Grid>
         </Section>
