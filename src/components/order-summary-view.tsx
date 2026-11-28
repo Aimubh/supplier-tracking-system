@@ -235,7 +235,7 @@ export function OrderSummaryView() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1640px] border-collapse text-left">
+              <table className="w-full min-w-[1780px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-surface">
                     <th className="w-8 px-3 py-2.5" />
@@ -277,11 +277,7 @@ export function OrderSummaryView() {
                           qty: s.totalQty,
                           order,
                           paid: cPay(s.advancePaid, "advancePaid"),
-                          // The landed-cost parts the checklist asks to see on their own.
-                          bank: c(s.bank),
-                          duty: c(s.duty),
                           freight: c(s.freight),
-                          cha: c(s.cha),
                           expenses: c(s.expensesTotal),
                           final: order + c(s.expensesTotal),
                           // Same maths as the bill: landed cost / order quantity.
@@ -323,8 +319,26 @@ function SummaryRow({
   rates: Record<string, number> | null;
   ratesByDate: Record<string, Record<string, number> | null>;
   toDisp: (n: number, from: CurrencyCode) => number;
-  cells: { qty: number; order: number; productUnit: number; bank: number; duty: number; freight: number; cha: number; paid: number; expenses: number; final: number; perUnit: number; profit: number; profitable: boolean | null };
+  cells: { qty: number; order: number; productUnit: number; freight: number; paid: number; expenses: number; final: number; perUnit: number; profit: number; profitable: boolean | null };
 }) {
+  const { patchProduct } = useStore();
+  const e = p.expenses;
+  const l = p.logistics;
+  const pays = goodsPayments(p);
+  // Typing in a table cell must not open/close the row.
+  const stop = (ev: React.MouseEvent) => ev.stopPropagation();
+  // Table entries are typed in rupees: a still-empty field on another currency switches to INR.
+  const symOf = (k: ExpenseMoneyField) => CURRENCY_SYMBOL[(e[k] as number) > 0 ? expenseCurrency(p, k) : "INR"];
+  const setExp = (k: ExpenseMoneyField, n: number) => {
+    const toInr = !((e[k] as number) > 0) && expenseCurrency(p, k) !== "INR";
+    patchProduct(p.id, "expenses", { ...e, [k]: n, ...(toInr ? { fieldCurrency: { ...(e.fieldCurrency ?? {}), [k]: "INR" as CurrencyCode } } : {}) });
+  };
+  const setLog = (k: "shippingAgentName" | "chaName", v: string) => patchProduct(p.id, "logistics", { ...l, [k]: v });
+  const setPayCharge = (id: string, n: number) =>
+    patchProduct(p.id, "payments", (p.payments ?? []).map((x) => (x.id === id ? { ...x, bankCharges: n > 0 ? n : undefined } : x)));
+  // Itemised freight (DO / THC / CFS...) is edited in the product's sheet; a single figure here.
+  const itemised = (["doCharge", "thcCharge", "cfsCharge", "wgmtCharge", "gstCharge"] as const).some((k) => (e[k] || 0) > 0)
+    || ((e.freightActual || 0) > 0 && !(e.oceanFreight > 0));
   return (
     <>
       <tr
@@ -354,15 +368,28 @@ function SummaryRow({
             <span className="text-[13px] text-muted">—</span>
           )}
         </td>
-        <td className="px-3 py-3 text-right figure text-[13px] text-body">{cells.bank > 0 ? fmtMoney(dispSym, cells.bank) : "—"}</td>
-        <td className="px-3 py-3 text-right figure text-[13px] text-body">{cells.duty > 0 ? fmtMoney(dispSym, cells.duty) : "—"}</td>
-        <td className="max-w-[200px] px-3 py-3">
-          <span className="block text-[12.5px] leading-snug text-ink">{p.logistics?.shippingAgentName || "—"}</span>
-          {cells.freight > 0 && <span className="figure block text-[11.5px] text-muted">{fmtMoney(dispSym, cells.freight)} freight</span>}
+        <td className="w-[150px] cursor-default px-2 py-2" onClick={stop}>
+          {pays.length ? pays.map((x) => (
+            <CellNum key={x.id} label={x.type === "DEPOSIT" ? "Adv" : x.type === "BALANCE" ? "Bal" : "Oth"} prefix="₹"
+              value={x.bankCharges ?? 0} onChange={(n) => setPayCharge(x.id, n)} placeholder="charges" />
+          )) : (
+            <button type="button" onClick={onToggle} className="text-[11.5px] font-medium text-link hover:underline">+ add a payment</button>
+          )}
         </td>
-        <td className="max-w-[180px] px-3 py-3">
-          <span className="block text-[12.5px] leading-snug text-ink">{p.logistics?.chaName || "—"}</span>
-          {cells.cha > 0 && <span className="figure block text-[11.5px] text-muted">{fmtMoney(dispSym, cells.cha)} charges</span>}
+        <td className="w-[140px] cursor-default px-2 py-2" onClick={stop}>
+          <CellNum prefix={symOf("dutyActual")} value={e.dutyActual || 0} onChange={(n) => setExp("dutyActual", n)} placeholder="duty" />
+        </td>
+        <td className="w-[220px] cursor-default px-2 py-2" onClick={stop}>
+          <CellText value={l.shippingAgentName || ""} onChange={(v) => setLog("shippingAgentName", v)} placeholder="forwarder name" />
+          {itemised ? (
+            <span className="figure mt-1 block px-1.5 text-[11.5px] text-muted" title="Itemised freight - open the product to edit">{fmtMoney(dispSym, cells.freight)} freight</span>
+          ) : (
+            <CellNum prefix={symOf("oceanFreight")} value={e.oceanFreight || 0} onChange={(n) => setExp("oceanFreight", n)} placeholder="freight" />
+          )}
+        </td>
+        <td className="w-[200px] cursor-default px-2 py-2" onClick={stop}>
+          <CellText value={l.chaName || ""} onChange={(v) => setLog("chaName", v)} placeholder="clearing agent name" />
+          <CellNum prefix={symOf("chaCharges")} value={e.chaCharges || 0} onChange={(n) => setExp("chaCharges", n)} placeholder="charges" />
         </td>
         <td className="px-3 py-3 text-right figure text-[13px] text-go">{cells.paid > 0 ? fmtMoney(dispSym, cells.paid) : "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] text-body">{cells.expenses > 0 ? fmtMoney(dispSym, cells.expenses) : "—"}</td>
@@ -721,6 +748,39 @@ function FieldSelect({ label, value, options, onChange }: { label: string; value
         className="h-10 w-full appearance-none rounded-sm border border-line bg-white px-3 text-[14px] text-ink focus:border-link focus:outline-none focus:ring-2 focus:ring-link/15">
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
+    </label>
+  );
+}
+
+// Inputs that live inside the Order Summary table: dashed until focused, so an
+// empty one still reads as "type here".
+const CELL = "h-8 w-full min-w-0 rounded-sm border border-dashed border-line bg-white px-1.5 text-[12.5px] text-ink placeholder:text-muted/70 hover:border-body focus:border-solid focus:border-link focus:outline-none";
+
+function CellText({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return <input type="text" value={value} onChange={(ev) => onChange(ev.target.value)} placeholder={placeholder} title={value || placeholder} className={CELL} />;
+}
+
+// A money cell: shows 47,440.89 at rest, the plain number while typing.
+function CellNum({ value, onChange, prefix, label, placeholder }: {
+  value: number; onChange: (n: number) => void; prefix?: string; label?: string; placeholder: string;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const shown = text ?? (value > 0 ? value.toLocaleString("en-IN", { maximumFractionDigits: 2 }) : "");
+  return (
+    <label className="mt-1 flex items-center gap-1 first:mt-0">
+      {label && <span className="w-6 shrink-0 text-[10.5px] font-medium text-muted">{label}</span>}
+      <span className="relative block w-full">
+        {prefix && <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-[12px] text-muted">{prefix}</span>}
+        <input type="text" inputMode="decimal" value={shown} placeholder={placeholder} title={placeholder}
+          onFocus={() => setText(value > 0 ? String(value) : "")}
+          onBlur={() => setText(null)}
+          onChange={(ev) => {
+            const t = ev.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+            setText(t);
+            onChange(parseFloat(t) || 0);
+          }}
+          className={clsx(CELL, "figure text-right", prefix && "pl-4")} />
+      </span>
     </label>
   );
 }

@@ -139,6 +139,11 @@ console.log("bank charges: counted in every expense total and on the bill — al
   const heads = [...view.matchAll(/>([^<>{}]+)<\/th>/g)].map((m) => m[1]);
   const order = ["Product cost", "Bank charges", "Customs duty", "Freight forwarder", "Customs clearance"].map((h) => heads.indexOf(h));
   assert.ok(order.every((i, k) => i >= 0 && (k === 0 || i > order[k - 1])), `checklist columns missing or out of order: ${heads.join(", ")}`);
-  assert.ok(/bank: c\(s\.bank\)/.test(view) && /duty: c\(s\.duty\)/.test(view) && /cha: c\(s\.cha\)/.test(view), "columns must show the same figures the landed cost adds up");
-  console.log("checklist columns: bank charges, customs duty, forwarder, clearance — all checks passed");
+  // Each column is typed into right in the table, writing the same fields the landed cost adds up.
+  for (const f of ['setPayCharge(x.id', 'setExp("dutyActual"', 'setLog("shippingAgentName"', 'setExp("oceanFreight"', 'setLog("chaName"', 'setExp("chaCharges"']) {
+    assert.ok(view.includes(f), `the table needs an entry field: ${f}`);
+  }
+  // Typing in a cell must not toggle the row open/closed.
+  assert.ok((view.match(/onClick=\{stop\}/g) ?? []).length >= 4, "editable cells must stop the row click");
+  console.log("checklist columns: shown and editable in the table — all checks passed");
 }
