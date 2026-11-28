@@ -99,7 +99,7 @@ export function OrderSummaryView() {
   const q = query.trim().toLowerCase();
   const rows = q
     ? allRows.filter(({ p }) =>
-        `${p.name} ${p.category} ${p.supplier?.name ?? ""} ${p.po?.poNumber ?? ""} ${p.sourcing?.inputs?.itemName ?? ""}`
+        `${p.name} ${p.category} ${p.supplier?.name ?? ""} ${p.po?.poNumber ?? ""} ${p.sourcing?.inputs?.itemName ?? ""} ${p.logistics?.shippingAgentName ?? ""}`
           .toLowerCase()
           .includes(q)
       )
@@ -235,11 +235,12 @@ export function OrderSummaryView() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1120px] border-collapse text-left">
+              <table className="w-full min-w-[1280px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-surface">
                     <th className="w-8 px-3 py-2.5" />
                     <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Product</th>
+                    <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Freight forwarder</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Qty</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Goods only - what the supplier was paid, no freight, duty or charges">Product cost</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Product cost divided by quantity">Product cost / unit</th>
@@ -329,6 +330,7 @@ function SummaryRow({
           <span className="text-[14px] font-medium text-ink">{p.name}</span>
           <p className="text-[11.5px] text-muted">{itemLabel(p) || p.category || "—"} · {p.working.rate}</p>
         </td>
+        <td className="max-w-[190px] px-3 py-3 text-[12.5px] leading-snug text-body">{p.logistics?.shippingAgentName || "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] text-ink">{cells.qty > 0 ? cells.qty.toLocaleString() : "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] text-ink">{cells.order > 0 ? fmtMoney(dispSym, cells.order) : "—"}</td>
         <td className="px-3 py-3 text-right">
@@ -386,7 +388,7 @@ function SummaryRow({
 
       {open && (
         <tr className="bg-surface">
-          <td colSpan={10} className="p-0">
+          <td colSpan={11} className="p-0">
             <PnlSheet p={p} show={show} dispSym={dispSym} rates={rates}
               ratesByDate={ratesByDate} toDisp={toDisp} />
           </td>
@@ -573,6 +575,11 @@ function PnlSheet({
         <div className="space-y-4">
           <div className="rounded-md border border-line bg-white p-4">
             <p className="eyebrow mb-3">Freight &amp; destination</p>
+            <label className="mb-2.5 block">
+              <span className="mb-1 block text-[12px] font-medium text-body">Freight forwarder</span>
+              <input type="text" value={l.shippingAgentName || ""} onChange={(ev) => setLogistics("shippingAgentName", ev.target.value)} placeholder="forwarder name"
+                className="h-10 w-full rounded-sm border border-line bg-white px-3 text-[14px] text-ink focus:border-link focus:outline-none" />
+            </label>
             <div className="space-y-2.5">
               {freightFields.map((k) => (
                 <ExpenseInput key={k} cur={expCur(k)} onCur={(c) => setExpCur(k, c)} label={FREIGHT_META[k].label} hint={FREIGHT_META[k].hint}
