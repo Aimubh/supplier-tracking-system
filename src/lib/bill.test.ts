@@ -148,13 +148,18 @@ console.log("bank charges: counted in every expense total and on the bill — al
   console.log("checklist columns: shown and editable in the table — all checks passed");
 }
 
-// Fast Fill: one page with every input the bill needs, writing the same fields as the other tabs.
+// Fast Fill: one form with every input the bill needs, writing the same fields as the other tabs.
 {
   const ff = readFileSync(new URL("../components/fast-fill-view.tsx", import.meta.url), "utf8");
   for (const slot of ["docInvoice", "docPackingList", "blNumber", "docBoE", "docDO", "lcPayment"]) {
-    assert.ok(ff.includes(`slot: "${slot}"`), `Fast Fill needs an upload for ${slot}`);
+    assert.ok(ff.includes(`doc("${slot}"`), `Fast Fill needs an upload for ${slot}`);
   }
-  assert.ok(ff.includes("<PnlSheet") && ff.includes("<MediaUpload") && ff.includes("downloadBill("), "Fast Fill needs the costing sheet, the photo upload and the bill");
+  for (const f of ['setExp("dutyActual"', 'setExp("chaCharges"', 'setLog("shippingAgentName"', 'setLog("chaName"', 'setWork("rateValue"', 'setWork("moq"']) {
+    assert.ok(ff.includes(f), `Fast Fill needs the field ${f}`);
+  }
+  assert.ok(ff.includes("<PaymentsEditor") && ff.includes("<MediaUpload") && ff.includes("downloadBill("), "Fast Fill needs payments, the photo upload and the bill");
+  // It's a form of its own, not the Order Summary edit sheet.
+  assert.ok(!ff.includes("PnlSheet"), "Fast Fill must not embed the Order Summary sheet");
   const guard = readFileSync(new URL("./api-guard.ts", import.meta.url), "utf8");
   assert.ok(/PRODUCT_TABS[\s\S]{0,200}"fast-fill"/.test(guard), "Fast Fill users must be allowed to save products");
   console.log("fast fill: documents, photo, costs and bill on one page — all checks passed");

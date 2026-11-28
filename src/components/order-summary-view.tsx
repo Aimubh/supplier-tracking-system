@@ -21,7 +21,7 @@ import {
   Search,
 } from "lucide-react";
 import { useStore, itemLabel, type Product, type Expenses, type Working, type Logistics, type CurrencyCode, type ExpenseMoneyField } from "@/lib/store";
-import { bankChargesInr, computeOrderSummary, convertPayment, goodsPaid, goodsPayments, expenseCurrency, paymentCurrency, expensesIn, valuationDates } from "@/lib/order-summary";
+import { bankChargesInr, quickEntryCurrency, withQuickEntry, computeOrderSummary, convertPayment, goodsPaid, goodsPayments, expenseCurrency, paymentCurrency, expensesIn, valuationDates } from "@/lib/order-summary";
 import { openOrderBill } from "@/lib/bill";
 import { PaymentsEditor } from "./payments-editor";
 import { useFxRates, useRatesForDates, convert, CURRENCY_SYMBOL } from "@/lib/fx";
@@ -327,12 +327,9 @@ function SummaryRow({
   const pays = goodsPayments(p);
   // Typing in a table cell must not open/close the row.
   const stop = (ev: React.MouseEvent) => ev.stopPropagation();
-  // Table entries are typed in rupees: a still-empty field on another currency switches to INR.
-  const symOf = (k: ExpenseMoneyField) => CURRENCY_SYMBOL[(e[k] as number) > 0 ? expenseCurrency(p, k) : "INR"];
-  const setExp = (k: ExpenseMoneyField, n: number) => {
-    const toInr = !((e[k] as number) > 0) && expenseCurrency(p, k) !== "INR";
-    patchProduct(p.id, "expenses", { ...e, [k]: n, ...(toInr ? { fieldCurrency: { ...(e.fieldCurrency ?? {}), [k]: "INR" as CurrencyCode } } : {}) });
-  };
+  // Table entries are typed in rupees (see quickEntryCurrency).
+  const symOf = (k: ExpenseMoneyField) => CURRENCY_SYMBOL[quickEntryCurrency(p, k)];
+  const setExp = (k: ExpenseMoneyField, n: number) => patchProduct(p.id, "expenses", withQuickEntry(p, k, n));
   const setLog = (k: "shippingAgentName" | "chaName", v: string) => patchProduct(p.id, "logistics", { ...l, [k]: v });
   const setPayCharge = (id: string, n: number) =>
     patchProduct(p.id, "payments", (p.payments ?? []).map((x) => (x.id === id ? { ...x, bankCharges: n > 0 ? n : undefined } : x)));
@@ -445,7 +442,7 @@ function SummaryRow({
 // The detailed P&L sheet — everything editable. Inputs stay in each value's own
 // source currency (so you edit the real saved number); summary/P&L figures are
 // converted into the chosen display currency.
-export function PnlSheet({
+function PnlSheet({
   p,
   show,
   dispSym,

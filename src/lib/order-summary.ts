@@ -160,6 +160,18 @@ export function expenseCurrency(p: Product, field: ExpenseMoneyField): CurrencyC
   return p.expenses.fieldCurrency?.[field] ?? prodCurrency(p);
 }
 
+// Freight, duty and clearance are paid in India, so quick-entry boxes take
+// rupees: a still-empty field on another currency switches to INR when typed
+// into. A field already holding an amount keeps its own currency.
+export function quickEntryCurrency(p: Product, field: ExpenseMoneyField): CurrencyCode {
+  return (p.expenses[field] as number) > 0 ? expenseCurrency(p, field) : "INR";
+}
+export function withQuickEntry(p: Product, field: ExpenseMoneyField, n: number): Product["expenses"] {
+  const e = p.expenses;
+  const toInr = !((e[field] as number) > 0) && expenseCurrency(p, field) !== "INR";
+  return { ...e, [field]: n, ...(toInr ? { fieldCurrency: { ...(e.fieldCurrency ?? {}), [field]: "INR" as CurrencyCode } } : {}) };
+}
+
 // Currency a payment amount is entered in. rateValue/advancePaid default to the
 // product currency; shipmentValue/shipmentAdvance to the shipment currency.
 export function paymentCurrency(
