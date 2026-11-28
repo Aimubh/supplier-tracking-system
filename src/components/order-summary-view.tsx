@@ -30,7 +30,7 @@ import { Reveal, Stagger, Item } from "./motion";
 
 const CURRENCIES: CurrencyCode[] = ["INR", "USD", "CNY"];
 
-function downloadBill(
+export function downloadBill(
   p: Product,
   show: CurrencyCode,
   rates: Record<string, number> | null,
@@ -445,7 +445,7 @@ function SummaryRow({
 // The detailed P&L sheet — everything editable. Inputs stay in each value's own
 // source currency (so you edit the real saved number); summary/P&L figures are
 // converted into the chosen display currency.
-function PnlSheet({
+export function PnlSheet({
   p,
   show,
   dispSym,

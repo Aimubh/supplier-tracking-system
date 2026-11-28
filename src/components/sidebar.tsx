@@ -15,6 +15,7 @@ import {
   Building2,
   Receipt,
   QrCode,
+  Zap,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { TABS, TAB_STEPS, type TabKey, canAccess } from "@/lib/access";
@@ -29,6 +30,7 @@ const TAB_ICON: Record<TabKey, React.ComponentType<{ className?: string }>> = {
   "on-working": Factory,
   "post-order": Ship,
   "order-summary": Receipt,
+  "fast-fill": Zap,
 };
 
 export function Sidebar() {

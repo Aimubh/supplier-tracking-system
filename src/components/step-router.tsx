@@ -27,6 +27,7 @@ const PANELS: Record<TabKey, Record<number, () => JSX.Element | null>> = {
   directory: {},
   "qr-generator": {}, // standalone page, no stepped panels
   "order-summary": {},
+  "fast-fill": {}, // standalone page
   "pre-order": {
     1: SourcingPanel,
   },

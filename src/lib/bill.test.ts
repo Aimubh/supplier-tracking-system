@@ -147,3 +147,15 @@ console.log("bank charges: counted in every expense total and on the bill — al
   assert.ok((view.match(/onClick=\{stop\}/g) ?? []).length >= 4, "editable cells must stop the row click");
   console.log("checklist columns: shown and editable in the table — all checks passed");
 }
+
+// Fast Fill: one page with every input the bill needs, writing the same fields as the other tabs.
+{
+  const ff = readFileSync(new URL("../components/fast-fill-view.tsx", import.meta.url), "utf8");
+  for (const slot of ["docInvoice", "docPackingList", "blNumber", "docBoE", "docDO", "lcPayment"]) {
+    assert.ok(ff.includes(`slot: "${slot}"`), `Fast Fill needs an upload for ${slot}`);
+  }
+  assert.ok(ff.includes("<PnlSheet") && ff.includes("<MediaUpload") && ff.includes("downloadBill("), "Fast Fill needs the costing sheet, the photo upload and the bill");
+  const guard = readFileSync(new URL("./api-guard.ts", import.meta.url), "utf8");
+  assert.ok(/PRODUCT_TABS[\s\S]{0,200}"fast-fill"/.test(guard), "Fast Fill users must be allowed to save products");
+  console.log("fast fill: documents, photo, costs and bill on one page — all checks passed");
+}

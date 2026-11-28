@@ -16,7 +16,8 @@ export type TabKey =
   | "pre-order"
   | "on-working"
   | "post-order"
-  | "order-summary";
+  | "order-summary"
+  | "fast-fill";
 
 export const TABS: { key: TabKey; label: string; tagline: string }[] = [
   { key: "dashboard", label: "Dashboard", tagline: "Overview across the pipeline" },
@@ -26,6 +27,7 @@ export const TABS: { key: TabKey; label: string; tagline: string }[] = [
   { key: "on-working", label: "On-Working", tagline: "After we decide to buy" },
   { key: "post-order", label: "Post-Order", tagline: "Getting it home" },
   { key: "order-summary", label: "Order Summary", tagline: "Per-product P&L: amounts, expenses, profit" },
+  { key: "fast-fill", label: "Fast Fill", tagline: "One page: documents, photo and every figure the bill needs" },
 ];
 
 export type Role = "ADMIN" | "EMPLOYEE";

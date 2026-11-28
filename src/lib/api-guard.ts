@@ -25,6 +25,7 @@ export const PRODUCT_TABS: TabKey[] = [
   "on-working",
   "post-order",
   "order-summary",
+  "fast-fill",
 ];
 
 // Tabs whose data lives in the Manufacturer model.
