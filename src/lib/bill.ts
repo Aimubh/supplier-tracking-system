@@ -265,7 +265,8 @@ export function openOrderBill(
     <h2>Order</h2>
     <div class="grid">
       <div><span>Quantity</span><span>${s.totalQty > 0 ? esc(s.totalQty.toLocaleString()) : "—"}</span></div>
-      <div><span>Order amount</span><span>${s.goodsTotal > 0 ? esc(money(dGoods)) : "—"}</span></div>
+      <div><span>Product cost (goods only)</span><span>${s.goodsTotal > 0 ? esc(money(dGoods)) : "—"}</span></div>
+      <div><span>Product cost per unit</span><span>${s.goodsTotal > 0 && s.totalQty > 0 ? esc(money(dGoods / s.totalQty)) : "—"}</span></div>
       <div><span>Paid so far</span><span>${s.advancePaid > 0 ? esc(money(dProdAdv)) : "—"}</span></div>
       <div><span>Balance to pay</span><span>${balancePc > 0.005 ? esc(`${sym0(prodCur)}${balancePc.toLocaleString(undefined, { maximumFractionDigits: 2 })}`) : "—"}</span></div>
       <div><span>Payment status</span><span>${payStatus ? esc(payStatus.text.split(" · ")[0]) : "—"}</span></div>
@@ -279,10 +280,11 @@ export function openOrderBill(
 
     <h2>Summary</h2>
     <table class="totals">
-      <tr><td>Order amount (goods)</td><td class="num">${esc(money(dGoods))}</td></tr>
+      <tr><td>Product cost (goods only)</td><td class="num">${esc(money(dGoods))}</td></tr>
+      ${s.totalQty > 0 ? `<tr><td class="muted">Product cost per unit</td><td class="num muted">${esc(money(dGoods / s.totalQty))}</td></tr>` : ""}
       <tr class="rule"><td>Total expenses</td><td class="num">${esc(money(dExpenses))}</td></tr>
       <tr class="final"><td><strong>Final landed cost</strong></td><td class="num"><strong>${esc(money(dFinal))}</strong></td></tr>
-      ${s.totalQty > 0 ? `<tr><td class="muted">Per unit</td><td class="num muted">${esc(money(dPerUnit))}</td></tr>` : ""}
+      ${s.totalQty > 0 ? `<tr><td class="muted">Landed cost per unit</td><td class="num muted">${esc(money(dPerUnit))}</td></tr>` : ""}
       ${s.totalQty > 0 && packUnits > 1 ? `<tr><td class="muted">Per piece (${esc(String(packUnits))}/unit)</td><td class="num muted">${esc(money(dPerPiece))}</td></tr>` : ""}
       ${dueRow}
     </table>

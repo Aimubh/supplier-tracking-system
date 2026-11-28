@@ -89,8 +89,7 @@ assert.ok(summary.includes("x.fxRate ?"), "a recorded bank rate must win over th
 
 // The Order Summary table carries a Per unit column.
 const view = readFileSync(new URL("../components/order-summary-view.tsx", import.meta.url), "utf8");
-assert.ok(/>Per unit<\/th>/.test(view), "Order Summary needs a Per unit column");
-assert.ok(view.includes("colSpan={9}"), "the expanded sheet must span the new column");
+assert.ok(/>Landed \/ unit<\/th>/.test(view), "Order Summary needs a landed per-unit column");
 
 console.log("order summary: per-unit column + per-instalment rates — all checks passed");
 
@@ -113,3 +112,15 @@ assert.ok(/expensesTotal = freight \+ duty \+ cha \+ lastMile \+ other \+ bank/.
 assert.ok(/return fields \+ india \+ convert\(bankChargesInr\(p\)/.test(summary), "the sheet's expense sum must include bank charges");
 assert.ok(bill.includes('["Bank charges on payments", convert(bankChargesInr(p)'), "the bill must show bank charges");
 console.log("bank charges: counted in every expense total and on the bill — all checks passed");
+
+// Product cost (goods only) is shown on its own, total and per unit, separate
+// from the landed cost - in the Order Summary table, its sheet, and the bill.
+{
+  const view = readFileSync(new URL("../components/order-summary-view.tsx", import.meta.url), "utf8");
+  assert.ok(/>Product cost<\/th>/.test(view) && />Product cost \/ unit<\/th>/.test(view), "table needs Product cost and Product cost / unit");
+  assert.ok(/productUnit: s\.totalQty > 0 \? order \/ s\.totalQty : 0/.test(view), "product cost per unit = goods only / quantity");
+  assert.ok(view.includes("function FieldUnitPrice(") && view.includes("Product cost per unit ("), "the sheet needs a product-cost-per-unit entry");
+  assert.ok(view.includes("colSpan={10}"), "the expanded sheet must span the new column");
+  assert.ok(bill.includes("Product cost per unit") && bill.includes("Landed cost per unit"), "the bill shows product and landed per-unit cost");
+  console.log("product cost: goods-only total and per unit shown everywhere — all checks passed");
+}

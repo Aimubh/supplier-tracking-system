@@ -44,6 +44,33 @@ function fmtMoney(sym: string, n: number) {
   return `${sym}${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 }
 
+// Per-unit price entry. Kept as text while typing so "0." and "0.29" can be
+// typed (a number input drops a leading "0"); the total is set from it.
+function FieldUnitPrice({ label, sym, value, onChange, disabled, hint }: {
+  label: string; sym: string; value: number; onChange: (v: number) => void; disabled?: boolean; hint?: string;
+}) {
+  const [text, setText] = useState<string | null>(null); // null = not being edited
+  const shown = text ?? (value > 0 ? String(Math.round(value * 1e4) / 1e4) : "");
+  return (
+    <label className="block">
+      <span className="mb-1 block text-[12px] font-medium text-body">{label}</span>
+      <div className="relative">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-muted">{sym}</span>
+        <input type="text" inputMode="decimal" disabled={disabled} value={shown} placeholder="0.00"
+          onFocus={() => setText(shown)} onBlur={() => setText(null)}
+          onChange={(e) => {
+            const raw = e.target.value.replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1");
+            setText(raw);
+            const n = parseFloat(raw);
+            onChange(Number.isFinite(n) ? n : 0);
+          }}
+          className="figure h-10 w-full rounded-sm border border-line bg-white pl-7 pr-3 text-[14px] text-ink focus:border-link focus:outline-none focus:ring-2 focus:ring-link/15 disabled:bg-surface disabled:text-muted" />
+      </div>
+      {hint && <span className="mt-1 block text-[10.5px] text-muted">{hint}</span>}
+    </label>
+  );
+}
+
 // Unit prices always carry two decimals — "₹88.90", not "₹88.9".
 function fmtUnit(sym: string, n: number) {
   return `${sym}${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -208,17 +235,18 @@ export function OrderSummaryView() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1000px] border-collapse text-left">
+              <table className="w-full min-w-[1120px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line bg-surface">
                     <th className="w-8 px-3 py-2.5" />
                     <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Product</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Qty</th>
-                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Order amount</th>
+                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Goods only - what the supplier was paid, no freight, duty or charges">Product cost</th>
+                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Product cost divided by quantity">Product cost / unit</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Paid</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Expenses</th>
-                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Final cost</th>
-                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Per unit</th>
+                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Landed cost</th>
+                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Landed / unit</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Profit / loss</th>
                   </tr>
                 </thead>
@@ -249,6 +277,8 @@ export function OrderSummaryView() {
                           final: order + c(s.expensesTotal),
                           // Same maths as the bill: landed cost / order quantity.
                           perUnit: s.totalQty > 0 ? (order + c(s.expensesTotal)) / s.totalQty : 0,
+                          // Goods only, per unit: what one unit cost from the supplier.
+                          productUnit: s.totalQty > 0 ? order / s.totalQty : 0,
                           profit,
                           profitable: s.profitable,
                         }}
@@ -284,7 +314,7 @@ function SummaryRow({
   rates: Record<string, number> | null;
   ratesByDate: Record<string, Record<string, number> | null>;
   toDisp: (n: number, from: CurrencyCode) => number;
-  cells: { qty: number; order: number; paid: number; expenses: number; final: number; perUnit: number; profit: number; profitable: boolean | null };
+  cells: { qty: number; order: number; productUnit: number; paid: number; expenses: number; final: number; perUnit: number; profit: number; profitable: boolean | null };
 }) {
   return (
     <>
@@ -301,6 +331,20 @@ function SummaryRow({
         </td>
         <td className="px-3 py-3 text-right figure text-[13px] text-ink">{cells.qty > 0 ? cells.qty.toLocaleString() : "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] text-ink">{cells.order > 0 ? fmtMoney(dispSym, cells.order) : "—"}</td>
+        <td className="px-3 py-3 text-right">
+          {cells.productUnit > 0 ? (
+            <>
+              <span className="figure block text-[13px] text-ink">{fmtUnit(dispSym, cells.productUnit)}</span>
+              {(p.sourcing?.inputs?.packUnits || 1) > 1 && (
+                <span className="figure block text-[11px] text-muted">
+                  {fmtUnit(dispSym, cells.productUnit / (p.sourcing.inputs.packUnits || 1))} / pc
+                </span>
+              )}
+            </>
+          ) : (
+            <span className="text-[13px] text-muted">—</span>
+          )}
+        </td>
         <td className="px-3 py-3 text-right figure text-[13px] text-go">{cells.paid > 0 ? fmtMoney(dispSym, cells.paid) : "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] text-body">{cells.expenses > 0 ? fmtMoney(dispSym, cells.expenses) : "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] font-semibold text-ink">{cells.final > 0 ? fmtMoney(dispSym, cells.final) : "—"}</td>
@@ -342,7 +386,7 @@ function SummaryRow({
 
       {open && (
         <tr className="bg-surface">
-          <td colSpan={9} className="p-0">
+          <td colSpan={10} className="p-0">
             <PnlSheet p={p} show={show} dispSym={dispSym} rates={rates}
               ratesByDate={ratesByDate} toDisp={toDisp} />
           </td>
@@ -474,7 +518,15 @@ function PnlSheet({
           <div className="rounded-md border border-line bg-white p-4">
             <p className="eyebrow mb-3">Product payment</p>
             <div className="grid grid-cols-2 gap-3">
-              <FieldMoney label="Total" cur={payCur("rateValue")} onCur={(c) => setPayCur("rateValue", c)} value={w.rateValue} onChange={(v) => setWorking("rateValue", v)} />
+              <FieldUnitPrice
+                label={`Product cost per unit (${payCur("rateValue")})`}
+                sym={CURRENCY_SYMBOL[payCur("rateValue")]}
+                value={(w.moq || 0) > 0 ? (w.rateValue || 0) / (w.moq as number) : 0}
+                disabled={!(w.moq > 0)}
+                hint={(w.moq || 0) > 0 && goodsTotal > 0 ? `= ${fmtUnit(dispSym, goodsTotal / (w.moq as number))} per unit in ${show}` : "enter the quantity first"}
+                onChange={(n) => setWorking("rateValue", Math.round(n * (w.moq || 0) * 1e4) / 1e4)}
+              />
+              <FieldMoney label="Product cost (total)" cur={payCur("rateValue")} onCur={(c) => setPayCur("rateValue", c)} value={w.rateValue} onChange={(v) => setWorking("rateValue", v)} />
               {goodsPayments(p).length > 0 ? (
                 <div>
                   <span className="mb-1 block text-[12px] font-medium text-body">Paid so far</span>
@@ -561,12 +613,13 @@ function PnlSheet({
 
               {/* Goods + all-in landed cost */}
               <div className="border-t border-line pt-2">
-                <Line label="Order amount (goods)" value={fmtMoney(dispSym, goodsTotal)} />
+                <Line label="Product cost (goods only)" value={fmtMoney(dispSym, goodsTotal)} />
+                {(w.moq || 0) > 0 && <Line label="Product cost per unit" value={fmtUnit(dispSym, goodsTotal / (w.moq as number))} muted />}
               </div>
               <div className="border-t border-line pt-2">
                 <Line label="= Total landed cost" value={fmtMoney(dispSym, finalDisp)} bold />
                 <p className="mt-0.5 text-right text-[11px] text-muted">
-                  {(w.moq || 0) > 0 ? `${fmtMoney(dispSym, perUnit)} / unit` : ""}
+                  {(w.moq || 0) > 0 ? `landed ${fmtMoney(dispSym, perUnit)} / unit` : ""}
                   {(w.moq || 0) > 0 && packUnits > 1 ? ` (${fmtMoney(dispSym, perPiece)} / piece)` : ""}
                   {(w.moq || 0) > 0 ? " · " : ""}factory → our warehouse, all-in
                 </p>
