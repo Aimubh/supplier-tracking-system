@@ -5,11 +5,15 @@
 // hand from the bank's debit advice, never looked up. Paid and pending are
 // worked out from the rows, so a balance paid weeks after the advance is valued
 // at ITS rate, not the advance's. Freight / duty / CHA entries on the same list
-// are left untouched.
+// are left untouched. A bank debit advice PDF fills a row in one step: the app
+// reads its date, amount, rate and charges (GST kept out) and keeps the PDF with
+// the product's payment-proof documents.
 
+import { useRef, useState } from "react";
 import clsx from "clsx";
-import { Plus, X } from "lucide-react";
-import { useStore, type Payment, type Product, type PaymentType } from "@/lib/store";
+import { FileUp, Loader2, Plus, X } from "lucide-react";
+import { useStore, type MediaItem, type Payment, type Product, type PaymentType } from "@/lib/store";
+import type { DebitAdvice } from "@/lib/debit-advice";
 import { goodsPayments } from "@/lib/order-summary";
 import { useFxRates, CURRENCY_SYMBOL } from "@/lib/fx";
 import { Num } from "./fields";
@@ -34,8 +38,22 @@ function Lbl({ text, note, warn, children }: { text: string; note?: string; warn
 const inr = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
-export function PaymentsEditor({ p, onChange }: { p: Product; onChange: (next: Payment[]) => void }) {
+export function PaymentsEditor({ p, onChange, onAttach }: {
+  p: Product;
+  onChange: (next: Payment[]) => void;
+  // Keeps an uploaded debit advice with the product's payment-proof documents.
+  onAttach?: (file: MediaItem) => void;
+}) {
   const { uid } = useStore();
+  // Debit advice upload: the row it fills ("new" = add a row), a locked PDF
+  // waiting for its password (kept in memory only), and what was read per row.
+  const fileRef = useRef<HTMLInputElement>(null);
+  const targetRef = useRef("new");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [locked, setLocked] = useState<{ data: string; name: string; target: string } | null>(null);
+  const [password, setPassword] = useState("");
+  const [adviceError, setAdviceError] = useState<string | null>(null);
+  const [readNotes, setReadNotes] = useState<Record<string, { ok: string; warnings: string[] }>>({});
   const fx = useFxRates();
   const cur = p.working.rateCurrency ?? "INR";
   const sym = CURRENCY_SYMBOL[cur];
@@ -72,6 +90,72 @@ export function PaymentsEditor({ p, onChange }: { p: Product; onChange: (next: P
       dueDate: "", paidDate: "", status: "PENDING", proof: "",
     }]);
   }
+  function pickAdvice(target: string) {
+    targetRef.current = target;
+    setAdviceError(null);
+    fileRef.current?.click();
+  }
+  function onAdviceFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 3 * 1024 * 1024) { setAdviceError("That PDF is over 3 MB."); return; }
+    const target = targetRef.current;
+    const reader = new FileReader();
+    reader.onload = () => void readAdvice(String(reader.result), file.name, target, password);
+    reader.readAsDataURL(file);
+  }
+  async function readAdvice(data: string, name: string, target: string, pw: string) {
+    setBusy(target); setAdviceError(null);
+    try {
+      const res = await fetch("/api/payments/advice", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ data, password: pw || undefined }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (j.needsPassword) {
+        setLocked({ data, name, target });
+        setAdviceError(j.wrongPassword ? "That password didn't open it. ICICI uses your customer ID." : null);
+        return;
+      }
+      if (!res.ok || !j.advice) { setAdviceError(j.error || "Couldn't read that PDF."); return; }
+      setLocked(null);
+      applyAdvice(j.advice as DebitAdvice, target, data, name);
+    } catch {
+      setAdviceError("Couldn't reach the server to read the PDF.");
+    } finally {
+      setBusy(null);
+    }
+  }
+  // One advice can cover several products on a shared invoice, so the amount it
+  // writes is the whole remittance - the note says so and the field stays editable.
+  function applyAdvice(a: DebitAdvice, target: string, data: string, name: string) {
+    const fill: Partial<Payment> = {
+      status: "PAID",
+      ...(a.amount > 0 ? { amount: a.amount } : {}),
+      ...(a.rate > 0 ? { fxRate: a.rate } : {}),
+      ...(a.date ? { paidDate: a.date } : {}),
+      bankCharges: a.bankCharges > 0 ? a.bankCharges : undefined,
+      proof: ["Debit advice", a.billNo, a.reference].filter(Boolean).join(" · "),
+    };
+    const row = rows.find((x) => x.id === target);
+    const id = row ? row.id : uid("pay");
+    if (row) update(id, { ...fill, dueDate: row.dueDate || a.date });
+    else save([...rows, { id, type: rows.length ? "BALANCE" : "DEPOSIT", amount: 0, currency: cur, dueDate: a.date, paidDate: "", status: "PAID", proof: "", ...fill }]);
+    const warnings = [...a.warnings];
+    if (a.currency && a.currency !== cur) warnings.push(`The advice is in ${a.currency} but this product is priced in ${cur}.`);
+    const open = total - rows.filter((x) => x.id !== target && x.status === "PAID").reduce((s, x) => s + (x.amount || 0), 0);
+    if (total > 0 && a.amount > open + 0.01) warnings.push(`The advice is for ${a.currency} ${a.amount.toLocaleString()} but only ${sym}${r2(Math.max(open, 0)).toLocaleString()} is left to pay on this product. If it covers other products on the same invoice, change the amount and bank charges to this product's share.`);
+    setReadNotes((n) => ({ ...n, [id]: {
+      ok: `Read from ${name}: ${a.currency} ${a.amount.toLocaleString()} at ${a.rate} on ${a.date || "?"} · bank charges ${inr(a.bankCharges)}`
+        + (a.gst ? ` (GST ${inr(a.gst)} left out)` : ""),
+      warnings,
+    } }));
+    if (!p.logistics?.docImages?.lcPayment?.some((d) => d.data === data)) {
+      onAttach?.({ id: uid("doc"), kind: "pdf", fileName: name, fileType: "application/pdf", data });
+    }
+  }
+
   // A product with only the old single "advance paid" figure: turn it into a row.
   const typedAdvance = rows.length === 0 ? p.working.advancePaid || 0 : 0;
   function fromTypedAdvance() {
@@ -84,6 +168,20 @@ export function PaymentsEditor({ p, onChange }: { p: Product; onChange: (next: P
         <p className="eyebrow">Payments</p>
         <span className="text-right text-[11px] text-muted">each valued at the rate you enter · bank charges = commission + foreign bank + SWIFT, without GST · saves as you type</span>
       </div>
+
+      <input ref={fileRef} type="file" accept="application/pdf" className="hidden" onChange={onAdviceFile} />
+      {locked && (
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md border border-pending/30 bg-pending/10 px-2.5 py-2 text-[12px]">
+          <span className="text-ink">{locked.name} is password-protected (ICICI: your customer ID).</span>
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="PDF password" autoFocus
+            onKeyDown={(e) => { if (e.key === "Enter") void readAdvice(locked.data, locked.name, locked.target, password); }}
+            className="h-8 w-40 rounded-sm border border-line bg-white px-2 text-[13px] focus:border-link focus:outline-none" />
+          <button type="button" disabled={busy !== null} onClick={() => void readAdvice(locked.data, locked.name, locked.target, password)}
+            className="rounded-md bg-ink px-2.5 py-1 font-medium text-white disabled:opacity-50">Open</button>
+          <button type="button" onClick={() => { setLocked(null); setAdviceError(null); }} className="text-muted hover:text-ink">Cancel</button>
+        </div>
+      )}
+      {adviceError && <p className="mb-2 text-[12px] font-medium text-block">{adviceError}</p>}
 
       {rows.length === 0 ? (
         <div className="space-y-2">
@@ -142,12 +240,25 @@ export function PaymentsEditor({ p, onChange }: { p: Product; onChange: (next: P
                       className="text-muted hover:text-block"><X className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>
-                {foreign && (
-                  <p className={clsx("mt-1.5 text-[11px]", v.exact ? "text-body" : "text-pending")}>
-                    {v.inr !== null ? `${v.exact ? "" : "≈ "}${inr(v.inr)}` : "—"}
-                    {v.rate ? ` at ${v.rate.toFixed(v.exact ? 4 : 2)}` : ""}
-                    {v.exact ? " · rate entered" : v.rate ? " · estimate at today's rate until a rate is entered" : ""}
-                  </p>
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                  {foreign ? (
+                    <p className={clsx("text-[11px]", v.exact ? "text-body" : "text-pending")}>
+                      {v.inr !== null ? `${v.exact ? "" : "≈ "}${inr(v.inr)}` : "—"}
+                      {v.rate ? ` at ${v.rate.toFixed(v.exact ? 4 : 2)}` : ""}
+                      {v.exact ? " · rate entered" : v.rate ? " · estimate at today's rate until a rate is entered" : ""}
+                    </p>
+                  ) : <span />}
+                  <button type="button" onClick={() => pickAdvice(x.id)} disabled={busy !== null || !!p._light}
+                    className="flex items-center gap-1 text-[11px] font-medium text-link hover:underline disabled:opacity-50">
+                    {busy === x.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileUp className="h-3 w-3" />}
+                    Fill from debit advice (PDF)
+                  </button>
+                </div>
+                {readNotes[x.id] && (
+                  <div className="mt-1 text-[11px]">
+                    <p className="text-go">✓ {readNotes[x.id].ok}</p>
+                    {readNotes[x.id].warnings.map((w) => <p key={w} className="font-medium text-pending">⚠ {w}</p>)}
+                  </div>
                 )}
               </div>
             );
@@ -159,6 +270,10 @@ export function PaymentsEditor({ p, onChange }: { p: Product; onChange: (next: P
         <button type="button" onClick={add}
           className="flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink ring-1 ring-inset ring-line hover:bg-white">
           <Plus className="h-3.5 w-3.5" /> Add payment
+        </button>
+        <button type="button" onClick={() => pickAdvice("new")} disabled={busy !== null || !!p._light}
+          className="flex items-center gap-1.5 rounded-md bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink ring-1 ring-inset ring-line hover:bg-white disabled:opacity-50">
+          {busy === "new" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileUp className="h-3.5 w-3.5" />} Add payment from debit advice (PDF)
         </button>
         {rows.length > 0 && total > 0 && Math.abs(listed - total) > 0.01 && (
           <span className="text-[11px] text-pending">Rows add up to {sym}{r2(listed).toLocaleString()} of the {sym}{total.toLocaleString()} order</span>

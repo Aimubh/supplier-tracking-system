@@ -77,7 +77,7 @@ function fmtUnit(sym: string, n: number) {
 }
 
 export function OrderSummaryView() {
-  const { products } = useStore();
+  const { products, ensureFull } = useStore();
   const [openId, setOpenId] = useState<string | null>(null);
   const [show, setShow] = useState<CurrencyCode>("INR"); // display currency
   const fx = useFxRates();
@@ -264,7 +264,7 @@ export function OrderSummaryView() {
                         p={p}
                         ratesByDate={ratesByDate}
                         open={openId === p.id}
-                        onToggle={() => setOpenId((cur) => (cur === p.id ? null : p.id))}
+                        onToggle={() => { setOpenId((cur) => (cur === p.id ? null : p.id)); ensureFull(p.id); }}
                         dispSym={dispSym}
                         show={show}
                         rates={fx.rates}
@@ -540,7 +540,8 @@ function PnlSheet({
               )}
             </div>
             <div className="mt-3">
-              <PaymentsEditor p={p} onChange={(next) => patchProduct(p.id, "payments", next)} />
+              <PaymentsEditor p={p} onChange={(next) => patchProduct(p.id, "payments", next)}
+                onAttach={(f) => patchProduct(p.id, "logistics", { ...l, lcPayment: true, docImages: { ...l.docImages, lcPayment: [...(l.docImages?.lcPayment ?? []), f] } })} />
             </div>
 
             <p className="eyebrow mb-3 mt-4">Shipment payment</p>

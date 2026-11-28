@@ -295,7 +295,8 @@ export function ProductDecisionPanel() {
 
       {/* Each goods payment with its own date and bank rate */}
       <div className="mt-4">
-        <PaymentsEditor p={{ ...active, working: w }} onChange={(next) => patch("payments", next)} />
+        <PaymentsEditor p={{ ...active, working: w }} onChange={(next) => patch("payments", next)}
+          onAttach={(f) => patch("logistics", { ...active.logistics, lcPayment: true, docImages: { ...active.logistics.docImages, lcPayment: [...(active.logistics.docImages?.lcPayment ?? []), f] } })} />
       </div>
 
       {/* What the Incoterm covers vs. doesn't */}
