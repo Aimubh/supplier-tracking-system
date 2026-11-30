@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, ChevronDown, Package, Trash2, CheckCircle2 } from "lucide-react";
+import { Plus, ChevronDown, Package, Trash2, CheckCircle2, Search } from "lucide-react";
 import { useStore, itemLabel } from "@/lib/store";
 
 // Pick or create the product you're working on. Everything in the working tabs
@@ -13,8 +13,19 @@ export function ProductSwitcher() {
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
+  const [query, setQuery] = useState("");
 
   const inProcess = products.filter((p) => !p.filed);
+  // Search by SKU, item name, category, supplier or invoice number.
+  const q = query.trim().toLowerCase();
+  const shown = q
+    ? inProcess.filter((p) => `${p.name} ${itemLabel(p)} ${p.category} ${p.supplier?.name ?? ""} ${p.po?.poNumber ?? ""}`.toLowerCase().includes(q))
+    : inProcess;
+  function pick(id: string) {
+    setActiveId(id);
+    setOpen(false);
+    setQuery("");
+  }
 
   // A name is optional — Add always creates the product so you can start filling
   // the pipeline immediately. Unnamed ones take their name from the Pre-Order
@@ -41,7 +52,7 @@ export function ProductSwitcher() {
     <div className="relative">
       <div className="flex items-center gap-2">
         <button
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => { setOpen((o) => !o); setAdding(false); setQuery(""); }}
           className="glass glass-hover flex min-w-[240px] items-center gap-2.5 rounded-xl px-3 py-2 text-left"
         >
           <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink text-white">
@@ -97,6 +108,26 @@ export function ProductSwitcher() {
             </div>
           )}
 
+          {!adding && inProcess.length > 0 && (
+            <div className="relative mb-2">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
+              <input
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && shown[0]) pick(shown[0].id);
+                  if (e.key === "Escape") { setOpen(false); setQuery(""); }
+                }}
+                placeholder="Search product, supplier, invoice…"
+                className="h-9 w-full rounded-lg border border-line bg-white pl-8 pr-3 text-[13px] text-ink placeholder:text-muted focus:border-link focus:outline-none"
+              />
+            </div>
+          )}
+          {q && shown.length === 0 && (
+            <p className="px-3 py-3 text-center text-[12px] text-muted">No product matches &quot;{query.trim()}&quot;.</p>
+          )}
+
           {inProcess.length === 0 && !adding && loadFailed && (
             <p className="px-3 py-4 text-center text-[12px] text-block">
               Couldn&apos;t load your products — the server or database was unreachable.
@@ -113,7 +144,7 @@ export function ProductSwitcher() {
           )}
 
           <ul className="max-h-64 overflow-y-auto">
-            {inProcess.map((p) => (
+            {shown.map((p) => (
               <li key={p.id}>
                 <div
                   className={`group flex items-center gap-2 rounded-lg px-3 py-2 ${
@@ -121,10 +152,7 @@ export function ProductSwitcher() {
                   }`}
                 >
                   <button
-                    onClick={() => {
-                      setActiveId(p.id);
-                      setOpen(false);
-                    }}
+                    onClick={() => pick(p.id)}
                     className="min-w-0 flex-1 text-left"
                   >
                     <span className="block truncate text-[13px] font-medium text-ink">
@@ -133,7 +161,7 @@ export function ProductSwitcher() {
                     <span className="eyebrow">{itemLabel(p) || p.category || "uncategorised"}</span>
                   </button>
                   <button
-                    onClick={() => removeProduct(p.id)}
+                    onClick={() => confirm(`Delete "${p.name || "Untitled product"}" and all its data and documents? This can't be undone.`) && removeProduct(p.id)}
                     className="text-line-strong opacity-0 transition hover:text-block group-hover:opacity-100"
                     title="Remove"
                   >
