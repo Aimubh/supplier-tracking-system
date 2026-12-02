@@ -453,7 +453,7 @@ function PnlSheet({
   const goodsTotal = cPay(w.rateValue || 0, "rateValue");
   const prodAdv = cPay(Math.min(goodsPaid(p), w.rateValue || 0), "advancePaid");
   const shipAdv = cPay(Math.min(w.shipmentAdvance || 0, w.shipmentValue || 0), "shipmentAdvance");
-  const freightFields: ExpenseMoneyField[] = ["oceanFreight", "doCharge", "thcCharge", "cfsCharge", "wgmtCharge", "gstCharge"];
+  const freightFields: ExpenseMoneyField[] = ["oceanFreight", "exworksCharge", "doCharge", "thcCharge", "cfsCharge", "wgmtCharge"];
   const otherFields: ExpenseMoneyField[] = ["dutyActual", "chaCharges", "lastMileCost", "otherExpense"];
   // Total expenses in the display currency — convert each field from its own currency.
   const expensesDisp = expensesIn(p, show, rates);
@@ -468,8 +468,8 @@ function PnlSheet({
   // Every individual cost line, in the display currency (for the itemised
   // breakdown). Product/expense amounts are entered in the product currency.
   const COST_LABELS: Record<string, string> = {
-    oceanFreight: "Ocean freight", doCharge: "DO charge", thcCharge: "THC (terminal handling)",
-    cfsCharge: "CFS (freight station)", wgmtCharge: "WGMT (weighment)", gstCharge: "GST on charges",
+    oceanFreight: "Ocean freight", exworksCharge: "Ex-works / China pickup", doCharge: "DO charge", thcCharge: "THC (terminal handling)",
+    cfsCharge: "CFS (freight station)", wgmtCharge: "WGMT (weighment)",
     dutyActual: "Customs duty (BCD + SWS)", chaCharges: "CHA charges", lastMileCost: "Last-mile (extra)",
     otherExpense: "Other", indiaTransport: "Port-to-warehouse transport",
   };
@@ -481,11 +481,11 @@ function PnlSheet({
 
   const FREIGHT_META: Record<string, { label: string; hint: string }> = {
     oceanFreight: { label: "Ocean freight", hint: "POL → POD" },
+    exworksCharge: { label: "Ex-works", hint: "China pickup, export clearance" },
     doCharge: { label: "DO charge", hint: "delivery order" },
     thcCharge: { label: "THC", hint: "terminal handling" },
     cfsCharge: { label: "CFS", hint: "freight station" },
     wgmtCharge: { label: "WGMT", hint: "weighment" },
-    gstCharge: { label: "GST", hint: "on destination charges" },
   };
   const OTHER_META: Record<string, { label: string; hint: string }> = {
     dutyActual: { label: "Customs duty", hint: "BCD + SWS — IGST excluded (input credit)" },

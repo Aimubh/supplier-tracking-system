@@ -32,6 +32,7 @@ const CURRENCIES: { value: CurrencyCode; label: string }[] = [
 // Freight lines from the forwarder's invoice. GST on them is input credit, so it isn't asked for.
 const FREIGHT: { key: ExpenseMoneyField; label: string }[] = [
   { key: "oceanFreight", label: "Ocean freight" },
+  { key: "exworksCharge", label: "Ex-works / China pickup" },
   { key: "doCharge", label: "DO charge" },
   { key: "thcCharge", label: "THC (terminal handling)" },
   { key: "cfsCharge", label: "CFS (freight station)" },

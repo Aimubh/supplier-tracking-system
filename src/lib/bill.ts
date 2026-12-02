@@ -81,11 +81,11 @@ export function openOrderBill(
   // converted from its own field currency; India transport is in product currency.
   const chargeRows: [string, number][] = [
     ["Ocean freight (POL → POD)", cField("oceanFreight", e.oceanFreight || 0)],
+    ["Ex-works / China pickup", cField("exworksCharge", e.exworksCharge || 0)],
     ["DO charge", cField("doCharge", e.doCharge || 0)],
     ["THC — terminal handling", cField("thcCharge", e.thcCharge || 0)],
     ["CFS — freight station", cField("cfsCharge", e.cfsCharge || 0)],
     ["WGMT — weighment", cField("wgmtCharge", e.wgmtCharge || 0)],
-    ["GST on charges", cField("gstCharge", e.gstCharge || 0)],
     ["Customs duty (BCD + SWS)", cField("dutyActual", e.dutyActual || 0)],
     ["CHA charges", cField("chaCharges", e.chaCharges || 0)],
     ["Last-mile transport", cField("lastMileCost", e.lastMileCost || 0)],

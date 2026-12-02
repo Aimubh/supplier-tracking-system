@@ -323,11 +323,12 @@ export interface Expenses {
   freightActual: number; // legacy single freight figure (migrated/kept)
   // Itemised freight & destination charges.
   oceanFreight: number; // sea freight (POL → POD)
+  exworksCharge?: number; // China side for EXW buys: factory pickup, export clearance, loading
   doCharge: number; // Delivery Order fee
   thcCharge: number; // Terminal Handling Charge
   cfsCharge: number; // Container Freight Station handling
   wgmtCharge: number; // weighment
-  gstCharge: number; // GST on the destination charges
+  gstCharge: number; // legacy: GST is input credit, never counted or shown
   dutyActual: number; // customs duty + IGST paid
   chaCharges: number; // clearing agent / customs broker fees
   lastMileCost: number; // port/warehouse → our warehouse
@@ -342,7 +343,7 @@ export interface Expenses {
 
 // The money-bearing expense fields that may carry a per-field currency override.
 export type ExpenseMoneyField =
-  | "oceanFreight" | "doCharge" | "thcCharge" | "cfsCharge" | "wgmtCharge" | "gstCharge"
+  | "oceanFreight" | "exworksCharge" | "doCharge" | "thcCharge" | "cfsCharge" | "wgmtCharge" | "gstCharge"
   | "dutyActual" | "chaCharges" | "lastMileCost" | "otherExpense" | "sellingPriceTotal";
 
 // Per-SKU sourcing & margin model (Pre-Order). Mirrors the LAZERECOM workbook:
@@ -613,6 +614,7 @@ export function blankProduct(name: string): Product {
     expenses: {
       freightActual: 0,
       oceanFreight: 0,
+      exworksCharge: 0,
       doCharge: 0,
       thcCharge: 0,
       cfsCharge: 0,

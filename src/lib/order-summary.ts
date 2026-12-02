@@ -185,7 +185,8 @@ export function paymentCurrency(
 
 // All itemised expense money fields, in display order.
 export const EXPENSE_MONEY_FIELDS: ExpenseMoneyField[] = [
-  "oceanFreight", "doCharge", "thcCharge", "cfsCharge", "wgmtCharge", "gstCharge",
+  // No GST line: GST is reclaimed as input credit, so it is never a cost.
+  "oceanFreight", "exworksCharge", "doCharge", "thcCharge", "cfsCharge", "wgmtCharge",
   "dutyActual", "chaCharges", "lastMileCost", "otherExpense",
 ];
 
@@ -284,8 +285,8 @@ export function computeOrderSummary(
   // the legacy single freight figure if no itemised values are present. Each line
   // is converted from its own currency into the product base first.
   const freightItems =
-    ex("oceanFreight") + ex("doCharge") + ex("thcCharge") +
-    ex("cfsCharge") + ex("wgmtCharge") + ex("gstCharge");
+    ex("oceanFreight") + ex("exworksCharge") + ex("doCharge") + ex("thcCharge") +
+    ex("cfsCharge") + ex("wgmtCharge"); // GST left out: reclaimed as input credit
   const freight = freightItems > 0 ? freightItems : convert(e.freightActual || 0, base, base, rates);
   const duty = ex("dutyActual");
   const cha = ex("chaCharges");
