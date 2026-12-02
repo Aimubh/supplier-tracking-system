@@ -40,6 +40,11 @@ export function downloadBill(
   openOrderBill(p, date, show, rates, ratesByDate);
 }
 
+// "2026-08-12" -> "12 Aug 2026"; a dash when no date is entered.
+function fmtDate(iso?: string) {
+  return iso ? new Date(iso + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—";
+}
+
 function fmtMoney(sym: string, n: number) {
   return `${sym}${n.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
 }
@@ -239,14 +244,14 @@ export function OrderSummaryView() {
                 <thead>
                   <tr className="border-b border-line bg-surface">
                     <th className="w-8 px-3 py-2.5" />
-                    <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Product</th>
-                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Qty</th>
-                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Goods only - what the supplier was paid, no freight, duty or charges">Product cost</th>
+                    <th className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted">SKU</th>
+                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Quantity</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Product cost divided by quantity">Product cost / unit</th>
-                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Paid</th>
+                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="Goods only - what the supplier was paid, no freight, duty or charges">Product cost</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Expenses</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Landed cost</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Landed / unit</th>
+                    <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted" title="When the ship is expected to arrive">ETA arrival date</th>
                     <th className="px-3 py-2.5 text-right text-[11px] font-semibold uppercase tracking-wider text-muted">Profit / loss</th>
                   </tr>
                 </thead>
@@ -254,9 +259,7 @@ export function OrderSummaryView() {
                   {rows.map(({ p, s }) => {
                     const prodCur = p.working.rateCurrency ?? "INR";
                     const c = (n: number) => toDisp(n, prodCur);
-                    const cPay = (n: number, field: "rateValue" | "advancePaid") =>
-                      convertPayment(p, n, field, prodCur, show, fx.rates, ratesByDate);
-                    const order = cPay(s.goodsTotal, "rateValue");
+                    const order = convertPayment(p, s.goodsTotal, "rateValue", prodCur, show, fx.rates, ratesByDate);
                     const profit = c(s.profit);
                     return (
                       <SummaryRow
@@ -272,7 +275,6 @@ export function OrderSummaryView() {
                         cells={{
                           qty: s.totalQty,
                           order,
-                          paid: cPay(s.advancePaid, "advancePaid"),
                           expenses: c(s.expensesTotal),
                           final: order + c(s.expensesTotal),
                           // Same maths as the bill: landed cost / order quantity.
@@ -314,7 +316,7 @@ function SummaryRow({
   rates: Record<string, number> | null;
   ratesByDate: Record<string, Record<string, number> | null>;
   toDisp: (n: number, from: CurrencyCode) => number;
-  cells: { qty: number; order: number; productUnit: number; paid: number; expenses: number; final: number; perUnit: number; profit: number; profitable: boolean | null };
+  cells: { qty: number; order: number; productUnit: number; expenses: number; final: number; perUnit: number; profit: number; profitable: boolean | null };
 }) {
   return (
     <>
@@ -330,7 +332,6 @@ function SummaryRow({
           <p className="text-[11.5px] text-muted">{itemLabel(p) || p.category || "—"} · {p.working.rate}</p>
         </td>
         <td className="px-3 py-3 text-right figure text-[13px] text-ink">{cells.qty > 0 ? cells.qty.toLocaleString() : "—"}</td>
-        <td className="px-3 py-3 text-right figure text-[13px] text-ink">{cells.order > 0 ? fmtMoney(dispSym, cells.order) : "—"}</td>
         <td className="px-3 py-3 text-right">
           {cells.productUnit > 0 ? (
             <>
@@ -345,7 +346,7 @@ function SummaryRow({
             <span className="text-[13px] text-muted">—</span>
           )}
         </td>
-        <td className="px-3 py-3 text-right figure text-[13px] text-go">{cells.paid > 0 ? fmtMoney(dispSym, cells.paid) : "—"}</td>
+        <td className="px-3 py-3 text-right figure text-[13px] text-ink">{cells.order > 0 ? fmtMoney(dispSym, cells.order) : "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] text-body">{cells.expenses > 0 ? fmtMoney(dispSym, cells.expenses) : "—"}</td>
         <td className="px-3 py-3 text-right figure text-[13px] font-semibold text-ink">{cells.final > 0 ? fmtMoney(dispSym, cells.final) : "—"}</td>
         <td className="px-3 py-3 text-right">
@@ -363,6 +364,7 @@ function SummaryRow({
             <span className="text-[13px] text-muted">—</span>
           )}
         </td>
+        <td className="px-3 py-3 text-right figure whitespace-nowrap text-[13px] text-ink">{fmtDate(p.logistics?.eta)}</td>
         <td className="px-3 py-3 text-right">
           <div className="flex items-center justify-end gap-3">
             {cells.profitable === null ? (

@@ -133,15 +133,17 @@ console.log("bank charges: counted in every expense total and on the bill — al
   console.log("freight forwarder: search + entry — all checks passed");
 }
 
-// The user removed the bank charges / duty / forwarder / clearance columns from the
-// Order Summary table; those are entered in the product's sheet and Fast Fill.
+// The user chose these Order Summary columns and their order. Paid, bank charges, duty,
+// forwarder and clearance were removed; they are in the product's sheet and Fast Fill.
 {
   const view = readFileSync(new URL("../components/order-summary-view.tsx", import.meta.url), "utf8");
   const heads = [...view.matchAll(/>([^<>{}]+)<\/th>/g)].map((m) => m[1]);
-  for (const h of ["Bank charges", "Customs duty", "Freight forwarder", "Customs clearance"]) {
-    assert.ok(!heads.includes(h), `the table must not have a ${h} column: ${heads.join(", ")}`);
-  }
-  console.log("order summary table: removed columns stay out — all checks passed");
+  assert.deepEqual(heads, ["SKU", "Quantity", "Product cost / unit", "Product cost", "Expenses", "Landed cost", "Landed / unit", "ETA arrival date", "Profit / loss"]);
+  // The cells must follow the same order as the headers.
+  const row = view.slice(view.indexOf("function SummaryRow("), view.indexOf("function PnlSheet("));
+  const at = ["{p.name}", "cells.qty.toLocaleString", "fmtUnit(dispSym, cells.productUnit)", "fmtMoney(dispSym, cells.order)", "fmtMoney(dispSym, cells.expenses)", "fmtMoney(dispSym, cells.final)", "fmtUnit(dispSym, cells.perUnit)", "fmtDate(p.logistics?.eta)", "cells.profitable === null"].map((x) => row.indexOf(x));
+  assert.ok(at.every((n, i) => n > 0 && (i === 0 || n > at[i - 1])), `cells out of order: ${at}`);
+  console.log("order summary table: the user's columns in the user's order — all checks passed");
 }
 
 // Fast Fill: one form with every input the bill needs, writing the same fields as the other tabs.
