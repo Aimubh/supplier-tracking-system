@@ -18,7 +18,7 @@ export function PageHeader({
     reduce ? undefined : { duration: 0.5, ease: EASE, delay };
 
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur-md">
+    <header className="sticky top-0 z-20 lg:top-12 border-b border-line bg-white/90 backdrop-blur-md">
       <div className="flex items-center justify-between gap-4 px-7 py-5">
         <div>
           <motion.p

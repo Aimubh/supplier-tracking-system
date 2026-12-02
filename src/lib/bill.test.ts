@@ -188,12 +188,14 @@ console.log("bank charges: counted in every expense total and on the bill — al
   console.log("GST: never entered, never counted — all checks passed");
 }
 
-// Reminders live on the Notifications page, not the dashboard, and whoever has
-// the dashboard can open them.
+// Reminders live in the notification bar on every page, not on the dashboard and
+// not as a menu tab; whoever has the dashboard sees them.
 {
   const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
   assert.ok(!/eminder/.test(read("../components/dashboard-view.tsx")), "the dashboard must not show reminders");
-  assert.ok(read("../components/notifications-view.tsx").includes("activeReminders(products)"), "Notifications must list the reminders");
-  assert.ok(read("./access.ts").includes('tab === "notifications" ? "dashboard" : tab'), "Notifications follow dashboard access");
-  console.log("notifications: own page, off the dashboard — all checks passed");
+  const nb = read("../components/notification-bar.tsx");
+  assert.ok(nb.includes("activeReminders(products)") && nb.includes('canAccess(user, "dashboard")'), "the bar lists the reminders for dashboard users");
+  assert.ok(read("../app/(app)/layout.tsx").includes("<NotificationBar />"), "the bar must be on every page");
+  assert.ok(!read("./access.ts").includes("notifications"), "notifications must not be a menu tab");
+  console.log("notifications: bar on every page, no tab, off the dashboard — all checks passed");
 }

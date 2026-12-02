@@ -251,7 +251,7 @@ export function CustomClearancePanel() {
         </div>
         {l.notifyEtaDaysBefore.length > 0 && (
           <p className="mt-2 text-[12px] text-muted">
-            You&apos;ll get a Notifications page + Telegram reminder as the ETA approaches. Reminders stop once you mark the vessel arrived.
+            You&apos;ll get a notification bar + Telegram reminder as the ETA approaches. Reminders stop once you mark the vessel arrived.
           </p>
         )}
       </div>

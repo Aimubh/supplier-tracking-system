@@ -11,7 +11,6 @@ import {
 
 export type TabKey =
   | "dashboard"
-  | "notifications"
   | "directory"
   | "qr-generator"
   | "pre-order"
@@ -22,7 +21,6 @@ export type TabKey =
 
 export const TABS: { key: TabKey; label: string; tagline: string }[] = [
   { key: "dashboard", label: "Dashboard", tagline: "Overview across the pipeline" },
-  { key: "notifications", label: "Notifications", tagline: "Production-ready and ship-arrival reminders" },
   { key: "directory", label: "Manufacturer / Trader Directory", tagline: "Reusable address book of factories & traders" },
   { key: "qr-generator", label: "QR Generator", tagline: "Have a sample? Log it, generate a QR, skip to On-Working" },
   { key: "pre-order", label: "Pre-Order", tagline: "Decide before we spend a rupee" },
@@ -83,8 +81,7 @@ export const SEED_USERS: AppUser[] = [
 
 export function canAccess(user: AppUser, tab: TabKey): boolean {
   if (user.role === "ADMIN") return true;
-  // Notifications came off the dashboard, so whoever has the dashboard has them.
-  return user.access.includes(tab === "notifications" ? "dashboard" : tab);
+  return user.access.includes(tab);
 }
 
 // The "current" user for this UI-only build. Swap for a real session later.

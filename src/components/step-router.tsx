@@ -24,7 +24,6 @@ import {
 // Map (tab, step) → the panel component to render.
 const PANELS: Record<TabKey, Record<number, () => JSX.Element | null>> = {
   dashboard: {},
-  notifications: {}, // standalone page
   directory: {},
   "qr-generator": {}, // standalone page, no stepped panels
   "order-summary": {},

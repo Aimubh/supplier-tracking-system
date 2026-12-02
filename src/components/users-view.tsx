@@ -226,7 +226,7 @@ export function UsersView() {
                 <div>
                   <span className="mb-1.5 block text-[13px] font-medium text-body">Tab access</span>
                   <div className="flex flex-wrap gap-2">
-                    {TABS.filter((t) => t.key !== "notifications").map((t) => {
+                    {TABS.map((t) => {
                       const on = editing.access.includes(t.key);
                       return (
                         <button key={t.key} type="button" onClick={() => toggleAccess(t.key)}

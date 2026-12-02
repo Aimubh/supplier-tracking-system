@@ -16,18 +16,14 @@ import {
   Receipt,
   QrCode,
   Zap,
-  Bell,
 } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { TABS, TAB_STEPS, type TabKey, canAccess } from "@/lib/access";
 import { useCurrentUser } from "@/lib/use-current-user";
-import { useStore } from "@/lib/store";
-import { activeReminders } from "@/lib/production-reminder";
 import { motion, AnimatePresence, staggerParent, riseItem, useReducedMotion } from "./motion";
 
 const TAB_ICON: Record<TabKey, React.ComponentType<{ className?: string }>> = {
   dashboard: LayoutDashboard,
-  notifications: Bell,
   directory: Building2,
   "qr-generator": QrCode,
   "pre-order": Search,
@@ -41,7 +37,6 @@ export function Sidebar() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const user = useCurrentUser();
-  const { products } = useStore();
   const reduce = useReducedMotion();
   const activeStep = Number(searchParams.get("step")) || 1;
 
@@ -94,7 +89,6 @@ export function Sidebar() {
           }
 
           const subSteps = TAB_STEPS[tab.key] ?? [];
-          const count = tab.key === "notifications" ? activeReminders(products).length : subSteps.length;
 
           return (
             <motion.div key={tab.key} variants={reduce ? undefined : riseItem}>
@@ -134,14 +128,14 @@ export function Sidebar() {
                     )}
                   />
                   <span className={clsx("flex-1", active && "font-medium")}>{tab.label}</span>
-                  {count > 0 && (
+                  {subSteps.length > 0 && (
                     <span
                       className={clsx(
                         "figure rounded-full px-1.5 py-0.5 text-[11px]",
                         active ? "bg-white/15 text-white" : "text-line-strong"
                       )}
                     >
-                      {count}
+                      {subSteps.length}
                     </span>
                   )}
                 </Link>
