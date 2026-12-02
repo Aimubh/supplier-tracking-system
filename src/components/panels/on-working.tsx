@@ -506,7 +506,7 @@ export function DesignProcessingPanel() {
         </div>
         {w.notifyDaysBefore.length > 0 && (
           <p className="mt-2 text-[12px] text-muted">
-            You&apos;ll see an in-app reminder on the Dashboard when the product enters the chosen window.
+            You&apos;ll see an in-app reminder on the Notifications page when the product enters the chosen window.
           </p>
         )}
       </div>

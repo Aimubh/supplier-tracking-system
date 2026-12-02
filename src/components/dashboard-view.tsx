@@ -18,12 +18,10 @@ import {
   Eye,
   Search,
   X,
-  Bell,
   Trash2,
 } from "lucide-react";
 import { useStore, itemLabel, type Product, type CurrencyCode } from "@/lib/store";
 import { computeSourcing } from "@/lib/sourcing-model";
-import { activeReminders } from "@/lib/production-reminder";
 import { getFlow, type Flow, type PhaseKey, type PhaseState } from "@/lib/flow";
 import { useFxRates, useRatesForDates } from "@/lib/fx";
 import { convertPayment, goodsPaid, valuationDates } from "@/lib/order-summary";
@@ -117,26 +115,6 @@ export function DashboardView() {
   const { products, active, setActiveId, reopenProduct, ensureFull, removeProduct } = useStore();
   const [openId, setOpenId] = useState<string | null>(null);
   const [viewId, setViewId] = useState<string | null>(null);
-  const [tgSending, setTgSending] = useState(false);
-  const [tgMsg, setTgMsg] = useState<string | null>(null);
-
-  async function sendTelegramReminders() {
-    setTgSending(true);
-    setTgMsg(null);
-    try {
-      const res = await fetch("/api/reminders/send", { method: "POST" });
-      const data = await res.json();
-      if (!res.ok) {
-        setTgMsg(data.error ?? "Failed to send.");
-      } else {
-        setTgMsg(data.sent > 0 ? `Sent ${data.sent} reminder(s) to Telegram.` : "No reminders due today.");
-      }
-    } catch {
-      setTgMsg("Could not reach the server.");
-    } finally {
-      setTgSending(false);
-    }
-  }
   // Filters for the product list.
   const [query, setQuery] = useState("");
   const { rates } = useFxRates();
@@ -221,52 +199,8 @@ export function DashboardView() {
     { label: "Listing pending", value: String(totals.listingPending), note: "ready, not yet listed", icon: ShieldAlert, tint: "text-pending", chip: "bg-pending/10" },
   ];
 
-  const reminders = activeReminders(products);
-
   return (
     <main className="px-7 py-6">
-      {(reminders.length > 0 || tgMsg) && (
-        <div className="mb-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="eyebrow">Reminders</p>
-            <div className="flex items-center gap-2">
-              {tgMsg && <span className="text-[12px] text-muted">{tgMsg}</span>}
-              <button
-                onClick={sendTelegramReminders}
-                disabled={tgSending}
-                className="flex items-center gap-1.5 rounded-sm border border-line bg-surface px-2.5 py-1 text-[12px] font-semibold text-ink hover:bg-surface-strong disabled:opacity-60"
-              >
-                <Bell className="h-3.5 w-3.5" />
-                {tgSending ? "Sending…" : "Send to Telegram"}
-              </button>
-            </div>
-          </div>
-          {reminders.map((r) => {
-            const Icon = r.kind === "eta" ? Ship : Bell;
-            return (
-            <button
-              key={`${r.kind}:${r.productId}`}
-              onClick={() => setActiveId(r.productId)}
-              className={clsx(
-                "flex w-full items-center gap-3 rounded-md border px-4 py-2.5 text-left transition",
-                r.tone === "block"
-                  ? "border-block/30 bg-block/5 hover:bg-block/10"
-                  : "border-pending/30 bg-pending/5 hover:bg-pending/10"
-              )}
-            >
-              <Icon className={clsx("h-4 w-4 shrink-0", r.tone === "block" ? "text-block" : "text-pending")} />
-              <span className="text-[13px] font-semibold text-ink">{r.productName}</span>
-              <span className={clsx("text-[12.5px]", r.tone === "block" ? "text-block" : "text-muted")}>
-                {r.message}
-              </span>
-              <span className="figure ml-auto text-[11px] text-muted">
-                {r.kind === "eta" ? "ETA" : "ready"} {r.readyDate}
-              </span>
-            </button>
-            );
-          })}
-        </div>
-      )}
       <Stagger className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {STATS.map((s) => (
           <Item key={s.label}>

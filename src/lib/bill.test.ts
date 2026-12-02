@@ -160,3 +160,40 @@ console.log("bank charges: counted in every expense total and on the bill — al
   assert.ok(/PRODUCT_TABS[\s\S]{0,200}"fast-fill"/.test(guard), "Fast Fill users must be allowed to save products");
   console.log("fast fill: documents, photo, costs and bill on one page — all checks passed");
 }
+
+// Ex-works / China pickup (EXW buys) is its own freight line: counted in the
+// freight total, every expense total, the bill and both entry forms.
+{
+  assert.ok(summary.includes('ex("exworksCharge")'), "freight total must include the ex-works charge");
+  assert.ok(/EXPENSE_MONEY_FIELDS[\s\S]{0,300}"exworksCharge"/.test(summary), "expense totals must include the ex-works charge");
+  assert.ok(bill.includes('cField("exworksCharge"'), "the bill must print the ex-works charge");
+  const bot = readFileSync(new URL("./bot-db-tools.ts", import.meta.url), "utf8");
+  assert.ok(bot.includes('"exworksCharge"'), "the assistant's expense total must include the ex-works charge");
+  for (const f of ["../components/order-summary-view.tsx", "../components/fast-fill-view.tsx"]) {
+    const src = readFileSync(new URL(f, import.meta.url), "utf8");
+    assert.ok(src.includes('"exworksCharge"'), `${f} needs an ex-works entry`);
+  }
+  console.log("ex-works / China pickup: own field, counted everywhere — all checks passed");
+}
+
+// GST is reclaimed as input credit: no GST entry anywhere, and never in a total.
+{
+  assert.ok(!summary.includes('ex("gstCharge")'), "GST must not be added to the freight total");
+  assert.ok(!/EXPENSE_MONEY_FIELDS[\s\S]{0,200}"gstCharge"/.test(summary), "GST must not be in the expense totals");
+  assert.ok(!bill.includes('cField("gstCharge"'), "the bill must not print a GST cost line");
+  const bot = readFileSync(new URL("./bot-db-tools.ts", import.meta.url), "utf8");
+  assert.ok(!bot.includes('"gstCharge"'), "the assistant's expense total must not include GST");
+  const os = readFileSync(new URL("../components/order-summary-view.tsx", import.meta.url), "utf8");
+  assert.ok(!os.includes('"gstCharge"') && !/gstCharge:/.test(os), "the Order Summary sheet must not ask for GST");
+  console.log("GST: never entered, never counted — all checks passed");
+}
+
+// Reminders live on the Notifications page, not the dashboard, and whoever has
+// the dashboard can open them.
+{
+  const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
+  assert.ok(!/eminder/.test(read("../components/dashboard-view.tsx")), "the dashboard must not show reminders");
+  assert.ok(read("../components/notifications-view.tsx").includes("activeReminders(products)"), "Notifications must list the reminders");
+  assert.ok(read("./access.ts").includes('tab === "notifications" ? "dashboard" : tab'), "Notifications follow dashboard access");
+  console.log("notifications: own page, off the dashboard — all checks passed");
+}
