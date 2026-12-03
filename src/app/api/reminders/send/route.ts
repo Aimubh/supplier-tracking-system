@@ -7,7 +7,7 @@
 // single summary message to the configured Telegram chat. Safe to call daily.
 
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/db";
+import { findLightProducts } from "@/lib/light-products";
 import { requireTabAccess, PRODUCT_TABS } from "@/lib/api-guard";
 import { sendTelegram, telegramConfigured } from "@/lib/telegram";
 
@@ -73,7 +73,7 @@ async function runReminders() {
     );
   }
 
-  const rows = await prisma.product.findMany({ where: { filed: false } });
+  const rows = await findLightProducts({ activeOnly: true });
   const due: DueReminder[] = [];
   for (const r of rows) {
     const prod = dueFor(r.name, r.working as Record<string, unknown> | null);

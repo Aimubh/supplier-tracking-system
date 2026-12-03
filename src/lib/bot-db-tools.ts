@@ -6,6 +6,7 @@
 // All access goes through Prisma against the existing Product/Manufacturer tables.
 
 import { prisma } from "./db";
+import { findLightProducts } from "./light-products";
 
 // The pipeline phase a product is in, derived from its JSON slices. Mirrors the
 // done-flags in src/lib/flow.ts but reads defensively (raw rows may omit fields).
@@ -66,21 +67,11 @@ function moneyOf(p: RawProduct): { qty: number; orderValue: number; advancePaid:
   return { qty: num(w.moq), orderValue, advancePaid, expenses, currency: String(w.rateCurrency ?? "INR") };
 }
 
-const PRODUCT_SELECT = {
-  id: true, name: true, category: true, filed: true, createdAt: true, updatedAt: true,
-  market: true, supplier: true, compliance: true, costing: true,
-  working: true, logistics: true, expenses: true, payments: true,
-} as const;
-
 // ---- TOOL IMPLEMENTATIONS ----------------------------------------------------
 
 // Count / list active products, optionally filtered by phase or category.
 export async function listProducts(opts: { phase?: Phase; category?: string; includeFiled?: boolean } = {}) {
-  const rows = (await prisma.product.findMany({
-    where: { filed: opts.includeFiled ? undefined : false },
-    select: PRODUCT_SELECT,
-    orderBy: { createdAt: "desc" },
-  })) as RawProduct[];
+  const rows: RawProduct[] = (await findLightProducts({ activeOnly: !opts.includeFiled })).reverse(); // newest first
 
   let items = rows.map((p) => {
     const f = phaseOf(p);
@@ -93,7 +84,7 @@ export async function listProducts(opts: { phase?: Phase; category?: string; inc
 
 // Full detail for one product by (partial, case-insensitive) name or id.
 export async function getProduct(nameOrId: string) {
-  const rows = (await prisma.product.findMany({ select: PRODUCT_SELECT })) as RawProduct[];
+  const rows: RawProduct[] = await findLightProducts();
   const q = nameOrId.toLowerCase().trim();
   const p = rows.find((r) => r.id === nameOrId) ?? rows.find((r) => r.name.toLowerCase().includes(q));
   if (!p) return { found: false, message: `No product matching "${nameOrId}".` };
@@ -113,7 +104,7 @@ export async function getProduct(nameOrId: string) {
 // Portfolio financial totals across active products (sums in each product's own
 // currency — noted per item; a mixed-currency caveat is returned).
 export async function financialSummary() {
-  const rows = (await prisma.product.findMany({ where: { filed: false }, select: PRODUCT_SELECT })) as RawProduct[];
+  const rows: RawProduct[] = await findLightProducts({ activeOnly: true });
   const byCurrency: Record<string, { orderValue: number; paid: number; expenses: number; count: number }> = {};
   for (const p of rows) {
     const m = moneyOf(p);
@@ -129,7 +120,7 @@ export async function financialSummary() {
 
 // Counts of products in each phase — a quick pipeline overview.
 export async function pipelineOverview() {
-  const rows = (await prisma.product.findMany({ where: { filed: false }, select: PRODUCT_SELECT })) as RawProduct[];
+  const rows: RawProduct[] = await findLightProducts({ activeOnly: true });
   const counts: Record<string, number> = { "pre-order": 0, "on-working": 0, "post-order": 0, done: 0 };
   for (const p of rows) counts[phaseOf(p).phase]++;
   return { activeProducts: rows.length, byPhase: counts };
@@ -145,7 +136,7 @@ const QA_MANUFACTURER_CAP = 200;
 
 export async function dataSummary() {
   const [prodRows, manRows, totalProducts] = await Promise.all([
-    prisma.product.findMany({ where: { filed: false }, select: PRODUCT_SELECT, orderBy: { createdAt: "desc" }, take: QA_PRODUCT_CAP }) as Promise<RawProduct[]>,
+    findLightProducts({ activeOnly: true }).then((r): RawProduct[] => r.reverse().slice(0, QA_PRODUCT_CAP)), // newest first
     prisma.manufacturer.findMany({
       select: {
         id: true, name: true, type: true, verification: true, city: true,

@@ -14,6 +14,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import {
   DEFAULT_ASSUMPTIONS,
   DEFAULT_SOURCING_INPUTS,
@@ -820,6 +821,9 @@ interface StoreShape {
 
 const StoreCtx = createContext<StoreShape | null>(null);
 
+// Screens that show the active product's photos and documents.
+const FILE_SCREENS = /^\/(pre-order|on-working|post-order|fast-fill)/;
+
 // ---- API helpers --------------------------------------------------------------
 
 async function apiGet<T>(url: string): Promise<T[]> {
@@ -881,7 +885,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (async () => {
       try {
         const [prods, mfrs] = await Promise.all([
-          apiGet<Partial<Product>>("/api/products?light=1"),
+          apiGet<Partial<Product>>("/api/products"),
           apiGet<Manufacturer>("/api/manufacturers"),
         ]);
         if (cancelled) return;
@@ -1140,14 +1144,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [products, activeId]
   );
 
-  // The active product must always be the full record. Only the switcher used
-  // to load it; the product picked automatically on page load (and any other
-  // route that sets the active id) stayed light, so its screens showed photo
-  // and document icons with no bytes behind them, and clicking did nothing.
+  // On the screens that show the active product's files it must be the full
+  // record, however it became active — or its photo and document icons open
+  // nothing. Other screens don't need it, and one product is up to 3 MB.
   const activeIsLight = !!active?._light;
+  const showsFiles = FILE_SCREENS.test(usePathname() ?? "");
   useEffect(() => {
-    if (activeId && activeIsLight) void ensureFull(activeId);
-  }, [activeId, activeIsLight, ensureFull]);
+    if (showsFiles && activeId && activeIsLight) void ensureFull(activeId);
+  }, [showsFiles, activeId, activeIsLight, ensureFull]);
 
   const value: StoreShape = {
     products,

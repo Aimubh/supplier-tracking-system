@@ -39,12 +39,13 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       const data: Record<string, unknown> = {};
       if (typeof body.filed === "boolean") data.filed = body.filed;
       if ("filedAt" in body) data.filedAt = body.filedAt ? new Date(body.filedAt as number) : null;
-      const updated = await prisma.product.update({ where: { id: params.id }, data });
+      const updated = await prisma.product.update({ where: { id: params.id }, data, select: { id: true } });
       return NextResponse.json(updated);
     }
     const updated = await prisma.product.update({
       where: { id: params.id },
       data: productToRow(body),
+      select: { id: true }, // the app ignores the reply; don't read the files back
     });
     return NextResponse.json(updated);
   } catch {
@@ -56,7 +57,7 @@ export async function DELETE(_req: Request, { params }: { params: { id: string }
   const denied = await requireTabAccess(PRODUCT_TABS);
   if (denied) return denied;
   try {
-    await prisma.product.delete({ where: { id: params.id } });
+    await prisma.product.delete({ where: { id: params.id }, select: { id: true } });
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ error: "Failed to delete product" }, { status: 500 });
